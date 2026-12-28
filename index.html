@@ -112,7 +112,7 @@
   </div>
 </div>
 
-<div class="pad">
+<div class="pad" dir="ltr">
   <button class="key" id="left" type="button" aria-label="شمال">شمال</button>
   <button class="key brake" id="brake" type="button" aria-label="فرامل">فرامل</button>
   <button class="key" id="right" type="button" aria-label="يمين">يمين</button>
@@ -134,7 +134,7 @@ const CAM_DEPTH = 1 / Math.tan((FOV / 2) * Math.PI / 180);
 const PLAYER_Z = CAM_H * CAM_DEPTH;
 const MAX_SPEED = 11000;
 const ACCEL = MAX_SPEED / 7;
-const BRAKE_DECEL = MAX_SPEED / 1.7;
+const BRAKE_DECEL = MAX_SPEED / 1.1;
 const OFFROAD_LIMIT = MAX_SPEED / 3.4;
 const CENTRIFUGAL = 0.11;
 const CAR_W = 400;
@@ -319,7 +319,7 @@ export function createGame(canvas, onUpdate) {
             state.playerX -= playerSeg.curve * speedPct * speedPct * CENTRIFUGAL * dt;
             state.playerX = clamp(state.playerX, -1.15, 1.15);
             if (input.brake) {
-                state.speed += BRAKE_DECEL * dt;
+                state.speed -= BRAKE_DECEL * dt;
             }
             else {
                 state.speed += ACCEL * dt * (1 - 0.55 * speedPct);
@@ -1023,12 +1023,18 @@ const game = createGame(canvas, (s) => {
 
 function press(id, key) {
   const el = document.getElementById(id);
-  const on = (e) => { e.preventDefault(); startAudio(); game.setInput({ [key]: true }); };
+  const on = (e) => {
+    e.preventDefault();
+    startAudio();
+    game.setInput({ [key]: true });
+    // keep the press alive even if the finger slides off the button
+    try { el.setPointerCapture(e.pointerId); } catch (err) { /* no active pointer */ }
+  };
   const off = () => game.setInput({ [key]: false });
   el.addEventListener('pointerdown', on);
   el.addEventListener('pointerup', off);
-  el.addEventListener('pointerleave', off);
   el.addEventListener('pointercancel', off);
+  el.addEventListener('lostpointercapture', off);
   el.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 press('left', 'left');

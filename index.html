@@ -1,0 +1,1072 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05070f">
+<title>عربية في شارع بالليل</title>
+<meta name="description" content="لعبة سواقة بسيطة في شارع ليلي: وجّه العربية، خُد بالك من العربيات، وامشي أطول مسافة.">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #070910; color: #f4f2ef; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+    min-height: 100svh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px 16px 28px;
+    gap: 14px;
+  }
+  header { width: 100%; max-width: 520px; text-align: start; }
+  h1 { margin: 0 0 4px; font-size: 22px; line-height: 30px; font-weight: 600; letter-spacing: -0.01em; }
+  header p { margin: 0; font-size: 13px; line-height: 20px; color: #9d99a3; }
+
+  .stage {
+    position: relative;
+    width: 100%;
+    max-width: 520px;
+    aspect-ratio: 3 / 4;
+    border-radius: 18px;
+    overflow: hidden;
+    background: #05070f;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+    touch-action: none;
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  .hud {
+    position: absolute;
+    top: 10px; left: 10px; right: 10px;
+    display: flex; justify-content: space-between; gap: 6px;
+    pointer-events: none;
+  }
+  .stat {
+    display: flex; flex-direction: column; align-items: center; gap: 1px;
+    padding: 4px 10px; border-radius: 10px;
+    background: rgba(6, 9, 18, 0.55);
+    font-variant-numeric: tabular-nums;
+  }
+  .stat .k { font-size: 10px; line-height: 14px; opacity: 0.72; white-space: nowrap; }
+  .stat .v { font-size: 16px; line-height: 21px; font-weight: 600; }
+  .stat .u { font-size: 10px; font-weight: 400; opacity: 0.7; margin-inline-start: 2px; }
+
+  .cover {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 8px; padding: 24px; text-align: center;
+    background: rgba(5, 7, 15, 0.6);
+  }
+  .cover.hidden { display: none; }
+  .cover h2 { margin: 0; font-size: 24px; line-height: 30px; font-weight: 600; }
+  .cover p { margin: 0; font-size: 14px; line-height: 22px; opacity: 0.82; }
+  .start {
+    margin-top: 6px; min-height: 48px; padding: 0 34px;
+    border: 0; border-radius: 999px;
+    background: #73a89a; color: #10201c;
+    font-family: inherit; font-size: 16px; font-weight: 700; cursor: pointer;
+  }
+  .start:active { transform: scale(0.97); }
+
+  .pad { display: flex; width: 100%; max-width: 520px; gap: 8px; }
+  .key {
+    flex: 1; min-height: 56px;
+    border: 1px solid #22242e; border-radius: 14px;
+    background: #14161f; color: #f2f0ed;
+    font-family: inherit; font-size: 17px; font-weight: 700;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent; cursor: pointer;
+  }
+  .key:active { background: #1d2029; }
+  .key.brake { flex: 0 0 34%; background: #241a1c; border-color: #3a2529; color: #ff8a8a; }
+  .key.brake:active { background: #2e2024; }
+
+  .foot { width: 100%; max-width: 520px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .foot p { margin: 0; font-size: 12px; line-height: 18px; color: #8b8791; }
+  .sound {
+    border: 1px solid #22242e; background: #14161f; color: #cfcbd2;
+    border-radius: 999px; min-height: 40px; padding: 0 16px;
+    font-family: inherit; font-size: 13px; cursor: pointer; white-space: nowrap;
+  }
+  .sound[aria-pressed="true"] { color: #73a89a; border-color: #2f4a44; }
+</style>
+</head>
+<body>
+<header>
+  <h1>عربية في شارع بالليل</h1>
+  <p>اسوق عربية في شارع مليان يافطات نور، وخُد بالك من العربيات اللي قدامك. كل ما تمشي أطول، المسافة تزيد.</p>
+</header>
+
+<div class="stage">
+  <canvas id="game" aria-label="شارع ليلي بعربية بتسوقها"></canvas>
+  <div class="hud">
+    <div class="stat"><span class="k">المسافة</span><span class="v"><bdi id="dist">0</bdi><span class="u">م</span></span></div>
+    <div class="stat"><span class="k">السرعة</span><span class="v"><bdi id="speed">0</bdi><span class="u">كم/س</span></span></div>
+    <div class="stat"><span class="k">أحسن مسافة</span><span class="v"><bdi id="best">0</bdi><span class="u">م</span></span></div>
+  </div>
+  <div class="cover" id="cover">
+    <h2 id="coverTitle">شارع بالليل</h2>
+    <p id="coverLine">خُد بالك من العربيات اللي قدامك</p>
+    <button class="start" id="start" type="button">ابدأ</button>
+  </div>
+</div>
+
+<div class="pad">
+  <button class="key" id="left" type="button" aria-label="شمال">شمال</button>
+  <button class="key brake" id="brake" type="button" aria-label="فرامل">فرامل</button>
+  <button class="key" id="right" type="button" aria-label="يمين">يمين</button>
+</div>
+
+<div class="foot">
+  <p>زرار شمال ويمين وفرامل. على الكمبيوتر أسهم الكيبورد.</p>
+  <button class="sound" id="sound" type="button" aria-pressed="false">الصوت مكتوم</button>
+</div>
+
+<script type="module">
+// Night street driving game. Pseudo 3D road drawn on a 2D canvas, no dependencies.
+const SEG_LEN = 200;
+const ROAD_W = 2000;
+const DRAW_DIST = 150;
+const CAM_H = 900;
+const FOV = 100;
+const CAM_DEPTH = 1 / Math.tan((FOV / 2) * Math.PI / 180);
+const PLAYER_Z = CAM_H * CAM_DEPTH;
+const MAX_SPEED = 11000;
+const ACCEL = MAX_SPEED / 7;
+const BRAKE_DECEL = MAX_SPEED / 1.7;
+const OFFROAD_LIMIT = MAX_SPEED / 3.4;
+const CENTRIFUGAL = 0.11;
+const CAR_W = 400;
+const LANES = [-0.62, 0, 0.62];
+const TRAFFIC_COUNT = 13;
+const FOG = [7, 9, 16];
+const ROAD_A = [23, 24, 31];
+const ROAD_B = [26, 27, 35];
+const RUMBLE_A = [42, 43, 56];
+const RUMBLE_B = [64, 68, 88];
+const LANE = [186, 192, 210];
+const SIGN_COLORS = ['#ff3f6d', '#3fd0ff', '#ffb02e', '#a877ff', '#42f0a8', '#ff7a3d'];
+const SIGN_WORDS = ['مقهى', 'بقالة', 'صيدلية', 'كافيه', 'كشري', 'مطعم', 'حلاق', 'جيم', 'فرن', 'سوبر ماركت', 'فول وطعمية', 'عصير'];
+const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeIn = (a, b, p) => a + (b - a) * Math.pow(p, 2);
+const easeInOut = (a, b, p) => a + (b - a) * (-Math.cos(p * Math.PI) / 2 + 0.5);
+function mix(a, b, t) {
+    const k = clamp(t, 0, 1);
+    return `rgb(${Math.round(a[0] + (b[0] - a[0]) * k)},${Math.round(a[1] + (b[1] - a[1]) * k)},${Math.round(a[2] + (b[2] - a[2]) * k)})`;
+}
+function rgba(hex, alpha) {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
+}
+function hash(seed, a, b) {
+    let h = (seed * 374761393 + a * 668265263 + b * 2246822519) >>> 0;
+    h = (h ^ (h >>> 13)) * 1274126177 >>> 0;
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function makeRandom(seed) {
+    let s = seed >>> 0;
+    return () => {
+        s = (s + 0x6d2b79f5) >>> 0;
+        let t = Math.imul(s ^ (s >>> 15), 1 | s);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+function glowSprite(color) {
+    const size = 64;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const g = c.getContext('2d');
+    if (g) {
+        const grad = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+        grad.addColorStop(0, rgba(color, 0.95));
+        grad.addColorStop(0.35, rgba(color, 0.45));
+        grad.addColorStop(1, rgba(color, 0));
+        g.fillStyle = grad;
+        g.fillRect(0, 0, size, size);
+    }
+    return c;
+}
+export function createGame(canvas, onUpdate) {
+    const ctx = canvas.getContext('2d');
+    const input = { left: false, right: false, brake: false };
+    const glowCache = new Map();
+    const glow = (color) => {
+        let sprite = glowCache.get(color);
+        if (!sprite) {
+            sprite = glowSprite(color);
+            glowCache.set(color, sprite);
+        }
+        return sprite;
+    };
+    const rand = makeRandom(78123);
+    const segments = [];
+    const addSegment = (curve) => {
+        const n = segments.length;
+        segments.push({
+            index: n,
+            curve,
+            p1: { world: { x: 0, z: n * SEG_LEN }, screen: { x: 0, y: 0, w: 0, scale: 0 } },
+            p2: { world: { x: 0, z: (n + 1) * SEG_LEN }, screen: { x: 0, y: 0, w: 0, scale: 0 } },
+            props: [],
+            fog: 1,
+            visible: false,
+            clip: 0,
+        });
+    };
+    const addRoad = (enter, hold, leave, curve) => {
+        for (let i = 0; i < enter; i++)
+            addSegment(easeIn(0, curve, i / enter));
+        for (let i = 0; i < hold; i++)
+            addSegment(curve);
+        for (let i = 0; i < leave; i++)
+            addSegment(easeInOut(curve, 0, i / leave));
+    };
+    addRoad(24, 40, 24, 0);
+    let built = 0;
+    while (built < 1200) {
+        const curves = [-5, -3.5, -2.5, 0, 0, 2.5, 3.5, 5];
+        const curve = curves[Math.floor(rand() * curves.length)];
+        const hold = 40 + Math.floor(rand() * 70);
+        addRoad(18, hold, 18, curve);
+        built += hold + 36;
+    }
+    addRoad(24, 40, 24, 0);
+    for (const seg of segments) {
+        if (seg.index % 3 === 0) {
+            for (const side of [-1, 1]) {
+                const hasSign = rand() < 0.55;
+                const color = SIGN_COLORS[Math.floor(rand() * SIGN_COLORS.length)];
+                seg.props.push({
+                    kind: 'building',
+                    side,
+                    offset: 520 + rand() * 780,
+                    width: 1200 + rand() * 2200,
+                    height: 1200 + rand() * 2600,
+                    shade: rand(),
+                    seed: Math.floor(rand() * 100000),
+                    sign: hasSign
+                        ? {
+                            color,
+                            text: SIGN_WORDS[Math.floor(rand() * SIGN_WORDS.length)],
+                            top: 0.08 + rand() * 0.55,
+                            h: 260 + rand() * 320,
+                            w: 760 + rand() * 900,
+                        }
+                        : null,
+                });
+            }
+        }
+        if (seg.index % 7 === 3) {
+            seg.props.push({ kind: 'lamp', side: seg.index % 14 === 3 ? -1 : 1 });
+        }
+    }
+    const trackLen = segments.length * SEG_LEN;
+    const traffic = [];
+    for (let i = 0; i < TRAFFIC_COUNT; i++) {
+        traffic.push({ z: 9000 + i * 2600 + rand() * 1800, offset: LANES[i < 2 ? (i === 0 ? 0 : 2) : Math.floor(rand() * 3)], speed: MAX_SPEED * (0.34 + rand() * 0.3), tone: rand() });
+    }
+    const state = {
+        position: 0,
+        speed: 0,
+        playerX: 0,
+        travelled: 0,
+        best: 0,
+        running: false,
+        crashed: false,
+        tilt: 0,
+        shake: 0,
+    };
+    let W = 0;
+    let H = 0;
+    let raf = 0;
+    let lastTime = 0;
+    let reportTimer = 0;
+    let lastReport = '';
+    let ready = false;
+    const segmentAt = (z) => segments[Math.floor((((z % trackLen) + trackLen) % trackLen) / SEG_LEN) % segments.length];
+    function report() {
+        const snapshot = {
+            distance: Math.floor(state.travelled / 100),
+            speed: Math.round((state.speed / MAX_SPEED) * 200),
+            best: Math.floor(state.best / 100),
+            crashed: state.crashed,
+            running: state.running,
+        };
+        const key = `${snapshot.distance}|${snapshot.speed}|${snapshot.best}|${snapshot.crashed}|${snapshot.running}`;
+        if (key !== lastReport) {
+            lastReport = key;
+            onUpdate(snapshot);
+        }
+    }
+    function crash() {
+        state.crashed = true;
+        state.running = false;
+        state.speed = 0;
+        state.shake = 1;
+        state.best = Math.max(state.best, state.travelled);
+        report();
+    }
+    function update(dt) {
+        if (state.running) {
+            const playerSeg = segmentAt(state.position + PLAYER_Z);
+            const speedPct = state.speed / MAX_SPEED;
+            const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+            state.playerX += steer * dt * (1.1 + 1.9 * speedPct);
+            state.playerX -= playerSeg.curve * speedPct * speedPct * CENTRIFUGAL * dt;
+            state.playerX = clamp(state.playerX, -1.15, 1.15);
+            if (input.brake) {
+                state.speed += BRAKE_DECEL * dt;
+            }
+            else {
+                state.speed += ACCEL * dt * (1 - 0.55 * speedPct);
+            }
+            const offroad = Math.abs(state.playerX) > 1;
+            if (offroad) {
+                state.speed = Math.max(OFFROAD_LIMIT, state.speed - MAX_SPEED * 1.5 * dt);
+                state.shake = Math.max(state.shake, 0.35);
+            }
+            state.speed = clamp(state.speed, 0, offroad ? OFFROAD_LIMIT : MAX_SPEED);
+            state.position = (state.position + state.speed * dt) % trackLen;
+            state.travelled += state.speed * dt;
+            state.best = Math.max(state.best, state.travelled);
+            state.tilt = lerp(state.tilt, steer, Math.min(1, dt * 6));
+            const playerZ = (state.position + PLAYER_Z) % trackLen;
+            for (const car of traffic) {
+                car.z = (car.z + car.speed * dt) % trackLen;
+                let ahead = car.z - playerZ;
+                if (ahead < -1800) {
+                    ahead = 7000 + Math.random() * 24000;
+                    car.z = (playerZ + ahead) % trackLen;
+                    car.offset = LANES[Math.floor(Math.random() * LANES.length)];
+                    car.speed = MAX_SPEED * (0.3 + Math.random() * 0.32);
+                    car.tone = Math.random();
+                }
+                if (ahead > 0 && ahead < 620 && Math.abs(car.offset - state.playerX) < 0.42)
+                    crash();
+            }
+        }
+        else {
+            state.speed = 0;
+        }
+        state.shake = Math.max(0, state.shake - dt * 1.6);
+    }
+    function project(p, camX, camZ, horizon) {
+        const dz = Math.max(1, p.world.z - camZ);
+        p.screen.scale = CAM_DEPTH / dz;
+        p.screen.x = W / 2 + p.screen.scale * (p.world.x - camX) * (W / 2);
+        p.screen.y = horizon + p.screen.scale * CAM_H * (H / 2);
+        p.screen.w = p.screen.scale * ROAD_W * (W / 2);
+    }
+    function quad(x1, y1, x2, y2, x3, y3, x4, y4) {
+        if (!ctx)
+            return;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.lineTo(x3, y3);
+        ctx.lineTo(x4, y4);
+        ctx.closePath();
+        ctx.fill();
+    }
+    function roundRect(x, y, w, h, r) {
+        if (!ctx)
+            return;
+        const radius = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.closePath();
+    }
+    function drawSky(horizon) {
+        if (!ctx)
+            return;
+        const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+        sky.addColorStop(0, '#04050b');
+        sky.addColorStop(0.55, '#0a0e1a');
+        sky.addColorStop(1, '#161d33');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, horizon + 2);
+        const glowGrad = ctx.createRadialGradient(W / 2, horizon, 0, W / 2, horizon, W * 0.95);
+        glowGrad.addColorStop(0, 'rgba(96,132,214,0.34)');
+        glowGrad.addColorStop(0.5, 'rgba(70,96,170,0.14)');
+        glowGrad.addColorStop(1, 'rgba(60,80,140,0)');
+        ctx.fillStyle = glowGrad;
+        ctx.fillRect(0, 0, W, horizon + 2);
+        ctx.fillStyle = '#ffd9a8';
+        for (let i = 0; i < 26; i++) {
+            const sx = hash(3, i, 7) * W;
+            const sy = hash(5, i, 11) * horizon * 0.75;
+            const size = hash(7, i, 13) > 0.8 ? 1.6 : 0.9;
+            ctx.globalAlpha = 0.25 + hash(11, i, 17) * 0.5;
+            ctx.fillRect(sx, sy, size, size);
+        }
+        ctx.globalAlpha = 1;
+        const moonX = W * 0.78;
+        const moonY = horizon * 0.3;
+        const moonR = W * 0.05;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.5;
+        ctx.drawImage(glow('#cfe0ff'), moonX - moonR * 3, moonY - moonR * 3, moonR * 6, moonR * 6);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = '#e8eeff';
+        ctx.beginPath();
+        ctx.arc(moonX, moonY, moonR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#070910';
+        ctx.fillRect(0, horizon, W, H - horizon);
+    }
+    function drawSegment(seg) {
+        if (!ctx)
+            return;
+        const p1 = seg.p1.screen;
+        const p2 = seg.p2.screen;
+        const f = seg.fog;
+        const alt = Math.floor(seg.index / 5) % 2 === 0;
+        ctx.fillStyle = mix(alt ? ROAD_A : ROAD_B, FOG, f * 0.92);
+        quad(p1.x - p1.w, p1.y, p1.x + p1.w, p1.y, p2.x + p2.w, p2.y, p2.x - p2.w, p2.y);
+        const r1 = Math.max(0.6, p1.w * 0.11);
+        const r2 = Math.max(0.6, p2.w * 0.11);
+        ctx.fillStyle = mix(alt ? RUMBLE_A : RUMBLE_B, FOG, f);
+        quad(p1.x - p1.w - r1, p1.y, p1.x - p1.w, p1.y, p2.x - p2.w, p2.y, p2.x - p2.w - r2, p2.y);
+        quad(p1.x + p1.w, p1.y, p1.x + p1.w + r1, p1.y, p2.x + p2.w + r2, p2.y, p2.x + p2.w, p2.y);
+        const sw1 = Math.max(0.8, p1.w * 0.52);
+        const sw2 = Math.max(0.8, p2.w * 0.52);
+        ctx.fillStyle = mix([22, 24, 33], FOG, f);
+        quad(p1.x - p1.w - r1 - sw1, p1.y, p1.x - p1.w - r1, p1.y, p2.x - p2.w - r2, p2.y, p2.x - p2.w - r2 - sw2, p2.y);
+        quad(p1.x + p1.w + r1, p1.y, p1.x + p1.w + r1 + sw1, p1.y, p2.x + p2.w + r2 + sw2, p2.y, p2.x + p2.w + r2, p2.y);
+        if (seg.index % 4 < 2) {
+            ctx.fillStyle = mix(LANE, FOG, f);
+            const l1 = Math.max(0.5, p1.w * 0.014);
+            const l2 = Math.max(0.5, p2.w * 0.014);
+            for (const off of [-1 / 3, 1 / 3]) {
+                quad(p1.x + off * p1.w - l1, p1.y, p1.x + off * p1.w + l1, p1.y, p2.x + off * p2.w + l2, p2.y, p2.x + off * p2.w - l2, p2.y);
+            }
+        }
+    }
+    function drawBuilding(seg, b) {
+        if (!ctx)
+            return;
+        const s = seg.p1.screen;
+        const k = s.scale * (W / 2);
+        const vk = s.scale * (H / 2);
+        const f = seg.fog;
+        if (k <= 0)
+            return;
+        const innerX = s.x + b.side * (s.w + k * b.offset);
+        const wpx = k * b.width;
+        const hpx = vk * b.height;
+        if (wpx < 1.5 || hpx < 2)
+            return;
+        const x0 = b.side > 0 ? innerX : innerX - wpx;
+        const baseY = Math.min(s.y + 2, seg.clip);
+        const topY = baseY - hpx;
+        if (baseY < 0 || topY > H || x0 > W || x0 + wpx < 0)
+            return;
+        const shade = 0.5 + b.shade * 0.5;
+        const face = [Math.round(14 + 16 * shade), Math.round(16 + 17 * shade), Math.round(22 + 22 * shade)];
+        const grad = ctx.createLinearGradient(0, topY, 0, baseY);
+        grad.addColorStop(0, mix([face[0] - 5, face[1] - 5, face[2] - 6], FOG, f));
+        grad.addColorStop(0.62, mix(face, FOG, f));
+        grad.addColorStop(1, mix([face[0] + 30, face[1] + 30, face[2] + 40], FOG, f));
+        ctx.fillStyle = grad;
+        ctx.fillRect(x0, topY, wpx, hpx);
+        if (hpx > 18) {
+            ctx.fillStyle = mix([86, 108, 150], FOG, f);
+            ctx.globalAlpha = 0.75;
+            ctx.fillRect(x0, topY, wpx, Math.max(1, hpx * 0.008 + 0.8));
+            ctx.globalAlpha = 1;
+        }
+        if (wpx > 26 && hpx > 34) {
+            const cols = Math.min(6, Math.max(1, Math.floor(wpx / 30)));
+            const rows = Math.min(11, Math.max(1, Math.floor(hpx / 42)));
+            const padX = wpx * 0.1;
+            const padY = hpx * 0.08;
+            const cellW = (wpx - padX * 2) / cols;
+            const cellH = (hpx - padY * 2) / rows;
+            const winW = Math.max(1, cellW * 0.5);
+            const winH = Math.max(1, cellH * 0.45);
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const lit = hash(b.seed, r, c);
+                    if (lit < 0.4)
+                        continue;
+                    const warm = lit > 0.8;
+                    ctx.fillStyle = warm
+                        ? `rgba(255,208,142,${(0.6 + lit * 0.4) * (1 - f * 0.8)})`
+                        : `rgba(176,220,255,${(0.45 + lit * 0.4) * (1 - f * 0.8)})`;
+                    ctx.fillRect(x0 + padX + c * cellW + (cellW - winW) / 2, topY + padY + r * cellH + (cellH - winH) / 2, winW, winH);
+                }
+            }
+        }
+        if (b.sign && wpx > 30) {
+            const signH = Math.min(Math.max(2, vk * b.sign.h), H * 0.16);
+            const signW = Math.min(wpx * 0.86, k * b.sign.w, W * 0.4);
+            const signX = x0 + (wpx - signW) / 2;
+            const signY = topY + hpx * b.sign.top;
+            if (signH > 2) {
+                ctx.globalCompositeOperation = 'lighter';
+                ctx.globalAlpha = 0.8 * (1 - f);
+                const pad = Math.min(signH * 1.6, 34);
+                ctx.drawImage(glow(b.sign.color), signX - pad, signY - pad, signW + pad * 2, signH + pad * 2);
+                ctx.globalAlpha = 1;
+                ctx.globalCompositeOperation = 'source-over';
+                ctx.fillStyle = rgba(b.sign.color, 0.92 * (1 - f * 0.75));
+                ctx.fillRect(signX, signY, signW, signH);
+                ctx.globalAlpha = 0.5 * (1 - f);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(signX, signY, signW, Math.max(1, signH * 0.08));
+                ctx.globalAlpha = 1;
+                if (signH > 11 && signW > 34) {
+                    const fontSize = Math.min(signH * 0.62, signW / Math.max(3, b.sign.text.length) * 1.5);
+                    ctx.font = `600 ${fontSize}px system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillStyle = `rgba(255,255,255,${0.92 * (1 - f * 0.8)})`;
+                    ctx.fillText(b.sign.text, signX + signW / 2, signY + signH / 2);
+                }
+            }
+        }
+    }
+    function drawLamp(seg, side) {
+        if (!ctx)
+            return;
+        const s = seg.p1.screen;
+        const vk = s.scale * (H / 2);
+        const f = seg.fog;
+        const px = s.x + side * s.w * 1.04;
+        const poleH = vk * 1050;
+        const baseY = Math.min(s.y, seg.clip);
+        if (poleH < 3 || baseY < 0)
+            return;
+        ctx.fillStyle = mix([20, 22, 32], FOG, f);
+        ctx.fillRect(px - Math.max(0.6, s.w * 0.012), baseY - poleH, Math.max(1.2, s.w * 0.024), poleH);
+        const lampR = Math.min(Math.max(2, vk * 200), W * 0.11);
+        const lampY = baseY - poleH;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.75 * (1 - f);
+        ctx.drawImage(glow('#ffcf8a'), px - lampR, lampY - lampR, lampR * 2, lampR * 2);
+        ctx.globalAlpha = 0.16 * (1 - f);
+        const poolW = Math.min(s.w * 0.85, W * 0.46);
+        const poolH = poolW * 0.45;
+        ctx.drawImage(glow('#ffc276'), px - poolW, baseY - poolH * 0.5, poolW * 2, poolH);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+    }
+    function roadPath(list) {
+        if (!ctx || !list.length)
+            return;
+        ctx.beginPath();
+        const near = list[0];
+        ctx.moveTo(near.p1.screen.x - near.p1.screen.w, near.p1.screen.y + 2);
+        for (let i = 1; i < list.length; i++) {
+            const p = list[i].p1.screen;
+            ctx.lineTo(p.x - p.w, p.y);
+        }
+        for (let i = list.length - 1; i >= 0; i--) {
+            const p = list[i].p1.screen;
+            ctx.lineTo(p.x + p.w, p.y);
+        }
+        const last = list[list.length - 1].p2.screen;
+        ctx.lineTo(last.x + last.w, last.y);
+        ctx.lineTo(last.x - last.w, last.y);
+        ctx.closePath();
+    }
+    function drawReflections(seg) {
+        if (!ctx)
+            return;
+        const s = seg.p1.screen;
+        const k = s.scale * (W / 2);
+        const vk = s.scale * (H / 2);
+        const f = seg.fog;
+        if (f > 0.9)
+            return;
+        ctx.globalCompositeOperation = 'lighter';
+        for (const prop of seg.props) {
+            if (prop.kind === 'lamp') {
+                const px = s.x + prop.side * s.w * 1.02;
+                const len = Math.min(H - s.y, vk * 900);
+                if (len < 4)
+                    continue;
+                const grad = ctx.createLinearGradient(0, s.y, 0, s.y + len);
+                grad.addColorStop(0, `rgba(255,196,120,${0.26 * (1 - f)})`);
+                grad.addColorStop(1, 'rgba(255,196,120,0)');
+                ctx.fillStyle = grad;
+                ctx.fillRect(px - s.w * 0.11, s.y, s.w * 0.22, len);
+                continue;
+            }
+            const b = prop;
+            if (!b.sign)
+                continue;
+            const innerX = s.x + b.side * (s.w + k * b.offset);
+            const wpx = k * b.width;
+            const hpx = vk * b.height;
+            const x0 = b.side > 0 ? innerX : innerX - wpx;
+            const signW = Math.min(wpx * 0.86, k * b.sign.w);
+            const signX = x0 + (wpx - signW) / 2;
+            const len = Math.min(H - s.y, hpx * 1.3);
+            if (len < 6)
+                continue;
+            const streak = Math.max(1.5, signW * 0.42);
+            const grad = ctx.createLinearGradient(0, s.y, 0, s.y + len);
+            grad.addColorStop(0, rgba(b.sign.color, 0.42 * (1 - f)));
+            grad.addColorStop(0.5, rgba(b.sign.color, 0.14 * (1 - f)));
+            grad.addColorStop(1, rgba(b.sign.color, 0));
+            ctx.fillStyle = grad;
+            ctx.fillRect(signX + (signW - streak) / 2, s.y, streak, len);
+        }
+        ctx.globalCompositeOperation = 'source-over';
+    }
+    function drawTrafficCar(x, bottomY, wpx, tone) {
+        if (!ctx || wpx < 1.2)
+            return;
+        const hpx = wpx * 0.68;
+        const top = bottomY - hpx;
+        const bodies = ['#243040', '#3a2430', '#1e2a2a', '#2f2f3c', '#3b2f22'];
+        const body = bodies[Math.floor(tone * bodies.length) % bodies.length];
+        ctx.fillStyle = 'rgba(0,0,0,0.5)';
+        ctx.beginPath();
+        ctx.ellipse(x, bottomY, wpx * 0.55, hpx * 0.14, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = body;
+        roundRect(x - wpx / 2, top, wpx, hpx * 0.86, wpx * 0.12);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(10,14,24,0.9)';
+        roundRect(x - wpx * 0.33, top + hpx * 0.1, wpx * 0.66, hpx * 0.34, wpx * 0.08);
+        ctx.fill();
+        const lightW = Math.max(1, wpx * 0.2);
+        const lightH = Math.max(1, hpx * 0.1);
+        ctx.fillStyle = '#ff3b46';
+        ctx.fillRect(x - wpx * 0.42, top + hpx * 0.42, lightW, lightH);
+        ctx.fillRect(x + wpx * 0.42 - lightW, top + hpx * 0.42, lightW, lightH);
+        if (wpx > 16) {
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.globalAlpha = 0.6;
+            const gr = wpx * 0.28;
+            ctx.drawImage(glow('#ff3b46'), x - wpx * 0.42 - gr, top + hpx * 0.42 - gr, gr * 2, gr * 2);
+            ctx.drawImage(glow('#ff3b46'), x + wpx * 0.42 - lightW - gr, top + hpx * 0.42 - gr, gr * 2, gr * 2);
+            ctx.globalAlpha = 1;
+            ctx.globalCompositeOperation = 'source-over';
+        }
+    }
+    function drawPlayerCar() {
+        if (!ctx)
+            return;
+        const cw = Math.min(W * 0.38, 205);
+        const ch = cw * 0.72;
+        const cx = W / 2 + state.playerX * W * 0.05;
+        const baseY = H * 0.965;
+        ctx.globalCompositeOperation = 'lighter';
+        const beam = ctx.createLinearGradient(0, baseY - ch * 2.6, 0, baseY - ch * 0.4);
+        beam.addColorStop(0, 'rgba(255,236,196,0)');
+        beam.addColorStop(1, 'rgba(255,236,196,0.15)');
+        ctx.fillStyle = beam;
+        ctx.beginPath();
+        ctx.moveTo(cx - cw * 0.26, baseY - ch * 0.5);
+        ctx.lineTo(cx + cw * 0.26, baseY - ch * 0.5);
+        ctx.lineTo(cx + cw * 0.92, baseY - ch * 2.9);
+        ctx.lineTo(cx - cw * 0.92, baseY - ch * 2.9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.save();
+        ctx.translate(cx, baseY);
+        ctx.rotate(-state.tilt * 0.03);
+        ctx.fillStyle = 'rgba(0,0,0,0.6)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, cw * 0.58, ch * 0.12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0c0e15';
+        roundRect(-cw * 0.53, -ch * 0.36, cw * 0.13, ch * 0.36, cw * 0.04);
+        ctx.fill();
+        roundRect(cw * 0.4, -ch * 0.36, cw * 0.13, ch * 0.36, cw * 0.04);
+        ctx.fill();
+        // cabin
+        const cabinGrad = ctx.createLinearGradient(0, -ch, 0, -ch * 0.5);
+        cabinGrad.addColorStop(0, '#8d2f2b');
+        cabinGrad.addColorStop(1, '#5c1c1e');
+        ctx.fillStyle = cabinGrad;
+        roundRect(-cw * 0.37, -ch, cw * 0.74, ch * 0.48, cw * 0.08);
+        ctx.fill();
+        // rear window
+        const glass = ctx.createLinearGradient(0, -ch * 0.97, 0, -ch * 0.56);
+        glass.addColorStop(0, 'rgba(150,190,240,0.5)');
+        glass.addColorStop(1, 'rgba(18,26,44,0.5)');
+        ctx.fillStyle = glass;
+        roundRect(-cw * 0.31, -ch * 0.96, cw * 0.62, ch * 0.34, cw * 0.05);
+        ctx.fill();
+        // body
+        const bodyGrad = ctx.createLinearGradient(0, -ch * 0.58, 0, 0);
+        bodyGrad.addColorStop(0, '#cf5140');
+        bodyGrad.addColorStop(0.4, '#a0302b');
+        bodyGrad.addColorStop(1, '#3a1418');
+        ctx.fillStyle = bodyGrad;
+        roundRect(-cw / 2, -ch * 0.58, cw, ch * 0.58, cw * 0.06);
+        ctx.fill();
+        // shoulder highlight
+        ctx.fillStyle = 'rgba(255,214,196,0.22)';
+        ctx.fillRect(-cw * 0.47, -ch * 0.56, cw * 0.94, Math.max(1, ch * 0.014));
+        // tail light bar
+        const brake = input.brake || !state.running;
+        const barY = -ch * 0.42;
+        const barH = ch * 0.1;
+        ctx.fillStyle = brake ? '#ff2f36' : '#d81f2c';
+        roundRect(-cw * 0.44, barY, cw * 0.88, barH, barH * 0.5);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.18)';
+        ctx.fillRect(-cw * 0.4, barY + barH * 0.28, cw * 0.8, Math.max(1, barH * 0.2));
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = brake ? 0.9 : 0.5;
+        const gr = cw * (brake ? 0.34 : 0.22);
+        ctx.drawImage(glow('#ff3b46'), -cw * 0.44 - gr * 0.35, barY + barH / 2 - gr, gr * 2, gr * 2);
+        ctx.drawImage(glow('#ff3b46'), cw * 0.44 - gr * 1.65, barY + barH / 2 - gr, gr * 2, gr * 2);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+        // plate
+        ctx.fillStyle = '#d5d8df';
+        roundRect(-cw * 0.11, -ch * 0.27, cw * 0.22, ch * 0.09, ch * 0.015);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(40,44,52,0.65)';
+        ctx.fillRect(-cw * 0.08, -ch * 0.245, cw * 0.16, Math.max(1, ch * 0.012));
+        // bumper
+        ctx.fillStyle = '#1b1114';
+        roundRect(-cw * 0.49, -ch * 0.15, cw * 0.98, ch * 0.15, ch * 0.04);
+        ctx.fill();
+        ctx.restore();
+    }
+    function render() {
+        if (!ctx || !W || !H)
+            return;
+        const horizon = H * 0.44;
+        const baseSeg = segmentAt(state.position);
+        const basePercent = (state.position % SEG_LEN) / SEG_LEN;
+        const camX = state.playerX * ROAD_W;
+        const camZ = state.position;
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+        if (state.shake > 0.01) {
+            const amp = state.shake * 4;
+            ctx.translate((Math.random() - 0.5) * amp, (Math.random() - 0.5) * amp);
+        }
+        drawSky(horizon);
+        let x = 0;
+        let dx = -(baseSeg.curve * basePercent);
+        let maxy = H;
+        const visible = [];
+        for (let n = 0; n < DRAW_DIST; n++) {
+            const seg = segments[(baseSeg.index + n) % segments.length];
+            const looped = seg.index < baseSeg.index;
+            const offset = looped ? trackLen : 0;
+            seg.fog = Math.min(1, Math.pow(n / DRAW_DIST, 1.35) * 1.15);
+            seg.visible = false;
+            project(seg.p1, camX - x, camZ - offset, horizon);
+            project(seg.p2, camX - x - dx, camZ - offset, horizon);
+            x += dx;
+            dx += seg.curve;
+            seg.clip = maxy;
+            if (seg.p1.screen.scale <= 0 || seg.p1.screen.y >= maxy || seg.p2.screen.y >= seg.p1.screen.y)
+                continue;
+            seg.visible = true;
+            drawSegment(seg);
+            visible.push(seg);
+            maxy = seg.p2.screen.y;
+        }
+        for (let i = visible.length - 1; i >= 0; i--) {
+            const seg = visible[i];
+            for (const prop of seg.props) {
+                if (prop.kind === 'building')
+                    drawBuilding(seg, prop);
+                else
+                    drawLamp(seg, prop.side);
+            }
+        }
+        if (visible.length) {
+            ctx.save();
+            roadPath(visible);
+            ctx.clip();
+            for (let i = visible.length - 1; i >= 0; i--)
+                drawReflections(visible[i]);
+            ctx.restore();
+        }
+        const playerZ = (state.position + PLAYER_Z) % trackLen;
+        const ordered = traffic
+            .map((car) => ({ car, ahead: ((car.z - playerZ) % trackLen + trackLen) % trackLen }))
+            .filter((item) => item.ahead > 0 && item.ahead < DRAW_DIST * SEG_LEN)
+            .sort((a, b) => b.ahead - a.ahead);
+        for (const item of ordered) {
+            const seg = segmentAt(item.car.z);
+            if (!seg.visible)
+                continue;
+            const pct = (item.car.z % SEG_LEN) / SEG_LEN;
+            const sx = lerp(seg.p1.screen.x, seg.p2.screen.x, pct);
+            const sy = lerp(seg.p1.screen.y, seg.p2.screen.y, pct);
+            const sw = lerp(seg.p1.screen.w, seg.p2.screen.w, pct);
+            const scale = lerp(seg.p1.screen.scale, seg.p2.screen.scale, pct);
+            const wpx = scale * CAR_W * (W / 2);
+            const cx = sx + sw * item.car.offset;
+            const bottom = Math.min(sy, seg.clip + 1);
+            drawTrafficCar(cx, bottom, wpx, item.car.tone);
+        }
+        drawPlayerCar();
+        // vignette
+        const vig = ctx.createRadialGradient(W / 2, H * 0.58, H * 0.18, W / 2, H * 0.58, H * 0.85);
+        vig.addColorStop(0, 'rgba(0,0,0,0)');
+        vig.addColorStop(1, 'rgba(0,0,0,0.62)');
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, W, H);
+        if (state.crashed) {
+            ctx.fillStyle = 'rgba(120,10,20,0.28)';
+            ctx.fillRect(0, 0, W, H);
+        }
+        ctx.restore();
+    }
+    function frame(time) {
+        raf = requestAnimationFrame(frame);
+        const dt = lastTime ? Math.min(0.05, (time - lastTime) / 1000) : 0.016;
+        lastTime = time;
+        update(dt);
+        render();
+        reportTimer += dt;
+        if (reportTimer > 0.12) {
+            reportTimer = 0;
+            report();
+        }
+    }
+    function resize() {
+        if (!ctx)
+            return;
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(160, Math.round(rect.width));
+        const h = Math.max(160, Math.round(rect.height));
+        if (w === W && h === H)
+            return;
+        W = w;
+        H = h;
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ready = true;
+        render();
+    }
+    let observer = null;
+    if (typeof ResizeObserver !== 'undefined') {
+        observer = new ResizeObserver(() => resize());
+        observer.observe(canvas);
+    }
+    resize();
+    report();
+    return {
+        start() {
+            if (state.crashed) {
+                state.travelled = 0;
+                state.crashed = false;
+            }
+            state.running = true;
+            state.speed = Math.max(state.speed, MAX_SPEED * 0.15);
+            report();
+            if (!raf) {
+                lastTime = 0;
+                raf = requestAnimationFrame(frame);
+            }
+        },
+        stop() {
+            if (raf)
+                cancelAnimationFrame(raf);
+            raf = 0;
+            state.running = false;
+            if (observer)
+                observer.disconnect();
+        },
+        restart() {
+            state.position = 0;
+            state.playerX = 0;
+            state.travelled = 0;
+            state.speed = MAX_SPEED * 0.2;
+            state.crashed = false;
+            state.running = true;
+            for (let i = 0; i < traffic.length; i++) {
+                traffic[i] = {
+                    z: 9000 + i * 3200 + Math.random() * 2400,
+                    offset: LANES[Math.floor(Math.random() * LANES.length)],
+                    speed: MAX_SPEED * (0.3 + Math.random() * 0.32),
+                    tone: Math.random(),
+                };
+            }
+            report();
+            if (!raf) {
+                lastTime = 0;
+                raf = requestAnimationFrame(frame);
+            }
+        },
+        setInput(next) {
+            if (typeof next.left === 'boolean')
+                input.left = next.left;
+            if (typeof next.right === 'boolean')
+                input.right = next.right;
+            if (typeof next.brake === 'boolean')
+                input.brake = next.brake;
+        },
+    };
+}
+
+
+// ---- page ----
+
+const canvas = document.getElementById('game');
+const distEl = document.getElementById('dist');
+const speedEl = document.getElementById('speed');
+const bestEl = document.getElementById('best');
+const cover = document.getElementById('cover');
+const coverTitle = document.getElementById('coverTitle');
+const coverLine = document.getElementById('coverLine');
+const startBtn = document.getElementById('start');
+const soundBtn = document.getElementById('sound');
+
+let audio = null;
+let soundOn = true;
+
+function buildAudio() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  const ctx = new AC();
+  const master = ctx.createGain();
+  master.gain.value = 0;
+  master.connect(ctx.destination);
+
+  const osc = ctx.createOscillator();
+  osc.type = 'sawtooth';
+  osc.frequency.value = 55;
+  const sub = ctx.createOscillator();
+  sub.type = 'square';
+  sub.frequency.value = 82;
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 420;
+  filter.Q.value = 6;
+  const mix = ctx.createGain();
+  mix.gain.value = 0.42;
+  osc.connect(mix);
+  sub.connect(mix);
+  mix.connect(filter);
+  filter.connect(master);
+  osc.start();
+  sub.start();
+
+  const length = Math.floor(ctx.sampleRate * 2);
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * 0.6;
+  const noise = ctx.createBufferSource();
+  noise.buffer = buffer;
+  noise.loop = true;
+  const band = ctx.createBiquadFilter();
+  band.type = 'bandpass';
+  band.frequency.value = 850;
+  band.Q.value = 0.6;
+  const noiseGain = ctx.createGain();
+  noiseGain.gain.value = 0.05;
+  noise.connect(band);
+  band.connect(noiseGain);
+  noiseGain.connect(master);
+  noise.start();
+
+  return { ctx, master, osc, sub, filter, band, noiseGain };
+}
+
+function startAudio() {
+  if (!soundOn) return;
+  if (!audio) audio = buildAudio();
+  if (!audio) return;
+  if (audio.ctx.state === 'suspended') audio.ctx.resume();
+  audio.master.gain.setTargetAtTime(0.2, audio.ctx.currentTime, 0.5);
+}
+
+function stopAudio() {
+  if (!audio) return;
+  audio.master.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.2);
+}
+
+function tuneAudio(speedKmh, running) {
+  if (!audio || audio.ctx.state !== 'running') return;
+  const t = audio.ctx.currentTime;
+  const p = Math.min(1, speedKmh / 200);
+  audio.osc.frequency.setTargetAtTime(52 + p * 150, t, 0.12);
+  audio.sub.frequency.setTargetAtTime(78 + p * 210, t, 0.12);
+  audio.filter.frequency.setTargetAtTime(360 + p * 900, t, 0.15);
+  audio.band.frequency.setTargetAtTime(700 + p * 1500, t, 0.2);
+  audio.noiseGain.gain.setTargetAtTime(running ? 0.03 + p * 0.09 : 0.02, t, 0.2);
+  if (running) audio.master.gain.setTargetAtTime(0.16 + p * 0.12, t, 0.2);
+}
+
+const game = createGame(canvas, (s) => {
+  distEl.textContent = String(s.distance);
+  speedEl.textContent = String(s.speed);
+  bestEl.textContent = String(s.best);
+  const showCover = !s.running;
+  cover.classList.toggle('hidden', !showCover);
+  if (showCover) {
+    coverTitle.textContent = s.crashed ? 'خبطت' : 'شارع بالليل';
+    coverLine.textContent = s.crashed ? `وصلت ${s.distance} متر` : 'خُد بالك من العربيات اللي قدامك';
+    startBtn.textContent = s.crashed ? 'من جديد' : 'ابدأ';
+  }
+  tuneAudio(s.speed, s.running);
+});
+
+function press(id, key) {
+  const el = document.getElementById(id);
+  const on = (e) => { e.preventDefault(); startAudio(); game.setInput({ [key]: true }); };
+  const off = () => game.setInput({ [key]: false });
+  el.addEventListener('pointerdown', on);
+  el.addEventListener('pointerup', off);
+  el.addEventListener('pointerleave', off);
+  el.addEventListener('pointercancel', off);
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+press('left', 'left');
+press('right', 'right');
+press('brake', 'brake');
+
+startBtn.addEventListener('click', () => {
+  startAudio();
+  if (startBtn.textContent === 'من جديد') game.restart();
+  else game.start();
+});
+
+soundBtn.addEventListener('click', () => {
+  soundOn = !soundOn;
+  soundBtn.setAttribute('aria-pressed', String(soundOn));
+  soundBtn.textContent = soundOn ? 'الصوت شغال' : 'الصوت مكتوم';
+  if (soundOn) startAudio();
+  else stopAudio();
+});
+
+const keys = { ArrowLeft: 'left', ArrowRight: 'right', ArrowDown: 'brake', a: 'left', d: 'right', s: 'brake', A: 'left', D: 'right', S: 'brake' };
+window.addEventListener('keydown', (e) => {
+  const key = keys[e.key];
+  if (!key) return;
+  e.preventDefault();
+  startAudio();
+  game.setInput({ [key]: true });
+});
+window.addEventListener('keyup', (e) => {
+  const key = keys[e.key];
+  if (!key) return;
+  game.setInput({ [key]: false });
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopAudio();
+  else if (soundOn) startAudio();
+});
+</script>
+</body>
+</html>
